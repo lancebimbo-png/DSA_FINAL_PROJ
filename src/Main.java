@@ -1,128 +1,243 @@
-// Main.java: scripted demo of the dispatch engine on a small town map.
+import java.util.Scanner;
+
+// Main.java: interactive console menu with a text map of the town.
+// It only reads input and prints; every action is a call to Dispatcher.
 public class Main {
 
-    static final String[] PLACE = {
-            "Town Hall", "Public Market", "District Hospital", "Central School", "Bus Terminal",
-            "Fire Station", "Riverside", "Hillcrest", "Port Area", "Farview"
-    };
+    private static final Scanner in = new Scanner(System.in);
+    private static final Graph graph = Town.buildGraph();
+    private static final Dispatcher dispatcher = new Dispatcher(graph);
+    private static int nextId = Town.FIRST_INCIDENT_ID; // id for the next reported incident
 
     public static void main(String[] args) {
-        Graph town = new Graph(PLACE.length);
-        road(town, 0, 1, 3);
-        road(town, 0, 2, 4);
-        road(town, 0, 3, 2);
-        road(town, 1, 4, 5);
-        road(town, 2, 3, 5);
-        road(town, 2, 5, 6);
-        road(town, 3, 4, 3);
-        road(town, 3, 6, 6);
-        road(town, 4, 8, 4);
-        road(town, 5, 7, 5);
-        road(town, 6, 7, 2);
-        road(town, 6, 8, 7);
-        road(town, 7, 9, 8); // the only road to Farview
-
-        Dispatcher d = new Dispatcher(town);
-
-        heading("Units on duty");
-        d.addUnit(1, "Ambulance", 2);
-        d.addUnit(2, "Fire truck", 5);
-        d.addUnit(3, "Ambulance", 4);
-        System.out.println("3 units free: Ambulance #1 at " + PLACE[2] + ", Fire truck #2 at "
-                + PLACE[5] + ", Ambulance #3 at " + PLACE[4]);
-
-        heading("Incidents reported");
-        report(d, 101, 2, 1);
-        report(d, 102, 5, 6);
-        report(d, 103, 4, 9);
-        report(d, 104, 3, 8);
-        System.out.println("Queued: " + d.queuedCount() + ", next up: #" + d.peekNext().id);
-
-        heading("Dispatch 1 (most severe first)");
-        show(d.dispatchNext());
-
-        heading("Incident #101 gets worse: severity 2 -> 4");
-        d.changeSeverity(101, 4);
-        System.out.println("Next up is now #" + d.peekNext().id
-                + " (severity 4, arrived before #103, so it wins the tie)");
-
-        heading("Dispatch 2");
-        show(d.dispatchNext());
-
-        heading("Bridge to Farview closes (" + PLACE[7] + " - " + PLACE[9] + ")");
-        d.closeRoad(7, 9);
-
-        heading("Dispatch 3: Farview is cut off");
-        show(d.dispatchNext());
-
-        heading("Incident #102 is finished; its unit is free again at " + PLACE[6]);
-        Unit freed = d.completeIncident(102);
-        System.out.println(freed.type + " #" + freed.id + " is free at " + PLACE[freed.location]
-                + ". Free units: " + d.freeUnitCount());
-
-        heading("Flooding: " + PLACE[6] + " - " + PLACE[8] + " now takes 15 min (was 7)");
-        d.updateRoad(6, 8, 15);
-
-        heading("Dispatch 4 (the nearby fire truck is no longer the fastest)");
-        show(d.dispatchNext());
-
-        heading("Dispatch 5 (nothing left to send?)");
-        show(d.dispatchNext());
-
-        heading("Bridge to Farview reopens; incident #103 is put back in the queue");
-        d.openRoad(7, 9, 8);
-        d.retryIncident(103);
-        System.out.println("Queued: " + d.queuedCount() + ", next up: #" + d.peekNext().id);
-
-        heading("Dispatch 6: Farview can be reached again");
-        show(d.dispatchNext());
-
-        heading("Lookup by id (hash table)");
-        Incident i103 = d.getIncident(103);
-        System.out.println("Incident #103 status: " + i103.status);
-        Incident i102 = d.getIncident(102);
-        System.out.println("Incident #102 (completed) in table? " + (i102 != null));
+        Town.addUnits(dispatcher);
+        System.out.println("=== EMERGENCY DISPATCH ===");
+        while (true) {
+            printStatus();
+            printMenu();
+            int choice = readInt("Choose: ", 0, 8);
+            if (choice == 0) {
+                System.out.println("Goodbye.");
+                return;
+            }
+            System.out.println();
+            try {
+                doAction(choice);
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                // The Dispatcher refused, e.g. completing an incident that is not assigned.
+                System.out.println("Not possible: " + e.getMessage());
+            }
+            pause();
+        }
     }
 
-    static void road(Graph g, int u, int v, int minutes) {
-        g.addEdge(u, v, minutes);
-    }
-
-    static void report(Dispatcher d, int id, int severity, int location) {
-        d.reportIncident(id, severity, location);
-        System.out.println("#" + id + " severity " + severity + " at " + PLACE[location]);
-    }
-
-    static void heading(String text) {
+    private static void printMenu() {
         System.out.println();
-        System.out.println("== " + text + " ==");
+        System.out.println("1) Report incident      5) Cancel incident");
+        System.out.println("2) Dispatch next        6) Change, close or reopen a road");
+        System.out.println("3) Complete incident    7) Retry unreachable incident");
+        System.out.println("4) Change severity      8) Run the scripted demo");
+        System.out.println("0) Exit");
     }
 
-    static void show(Dispatcher.DispatchResult r) {
-        switch (r.kind) {
-            case ASSIGNED: {
-                StringBuilder route = new StringBuilder();
-                for (int i = 0; i < r.path.length; i++) {
-                    if (i > 0) {
-                        route.append(" -> ");
-                    }
-                    route.append(PLACE[r.path[i]]);
-                }
-                System.out.println("Incident #" + r.incident.id + " (severity " + r.incident.severity
-                        + ", " + PLACE[r.incident.location] + "): sent " + r.unit.type + " #" + r.unit.id);
-                System.out.println("  Route: " + route + "  (" + r.travelTime + " min)");
+    private static void doAction(int choice) {
+        switch (choice) {
+            case 1:
+                reportIncident();
+                break;
+            case 2:
+                Demo.show(dispatcher.dispatchNext());
+                break;
+            case 3: {
+                int id = readIncidentId();
+                Unit u = dispatcher.completeIncident(id);
+                System.out.println("Incident #" + id + " completed. " + u.type + " #" + u.id
+                        + " is free at " + Town.PLACE[u.location]);
                 break;
             }
-            case NO_ROUTE:
-                System.out.println("Incident #" + r.incident.id + " at " + PLACE[r.incident.location]
-                        + ": NO ROUTE from any free unit (marked " + r.incident.status + ")");
+            case 4: {
+                int id = readIncidentId();
+                int severity = readInt("New severity (1 minor - 5 critical): ", 1, 5);
+                dispatcher.changeSeverity(id, severity);
+                System.out.println("Incident #" + id + " now has severity " + severity);
                 break;
-            case NO_FREE_UNITS:
-                System.out.println("Incident #" + r.incident.id + " waiting: no free units");
+            }
+            case 5: {
+                int id = readIncidentId();
+                dispatcher.cancelIncident(id);
+                System.out.println("Incident #" + id + " cancelled");
                 break;
-            case NO_INCIDENTS:
-                System.out.println("No queued incidents");
+            }
+            case 6:
+                changeRoad();
                 break;
+            case 7: {
+                int id = readIncidentId();
+                dispatcher.retryIncident(id);
+                System.out.println("Incident #" + id + " is back in the queue");
+                break;
+            }
+            case 8:
+                Demo.main(new String[0]); // uses its own town, so this one is not changed
+                break;
+        }
+    }
+
+    private static void reportIncident() {
+        for (int i = 0; i < Town.PLACE.length; i++) {
+            System.out.println((i + 1) + ") " + Town.PLACE[i]);
+        }
+        int place = readInt("Where? ", 1, Town.PLACE.length) - 1;
+        int severity = readInt("Severity (1 minor - 5 critical): ", 1, 5);
+        dispatcher.reportIncident(nextId, severity, place);
+        System.out.println("Reported incident #" + nextId + " at " + Town.PLACE[place]);
+        nextId++;
+    }
+
+    private static void changeRoad() {
+        for (int i = 0; i < Town.ROADS.length; i++) {
+            int[] r = Town.ROADS[i];
+            int minutes = graph.getWeight(r[0], r[1]); // -1 means the road is closed
+            System.out.println((i + 1) + ") " + Town.PLACE[r[0]] + " - " + Town.PLACE[r[1]]
+                    + (minutes == -1 ? "  CLOSED" : "  " + minutes + " min"));
+        }
+        int[] road = Town.ROADS[readInt("Which road? ", 1, Town.ROADS.length) - 1];
+        int minutes = readInt("Minutes (0-999), or -1 to close it: ", -1, 999);
+        System.out.println(Town.setRoad(dispatcher, graph, road[0], road[1], minutes));
+    }
+
+    // ---------- input ----------
+
+    // Keeps asking until the user types a whole number from min to max.
+    private static int readInt(String prompt, int min, int max) {
+        while (true) {
+            System.out.print(prompt);
+            String line = readLine().trim();
+            try {
+                int value = Integer.parseInt(line);
+                if (value >= min && value <= max) {
+                    return value;
+                }
+            } catch (NumberFormatException e) {
+                // Not a number: fall through to the message below and ask again.
+            }
+            System.out.println("Please type a number from " + min + " to " + max + ".");
+        }
+    }
+
+    private static int readIncidentId() {
+        if (nextId == Town.FIRST_INCIDENT_ID) {
+            throw new IllegalStateException("no incidents have been reported yet");
+        }
+        return readInt("Incident number: ", Town.FIRST_INCIDENT_ID, nextId - 1);
+    }
+
+    private static void pause() {
+        System.out.print("\nPress Enter to continue...");
+        readLine();
+    }
+
+    private static String readLine() {
+        if (!in.hasNextLine()) { // input was closed (Ctrl+Z), so there is nothing left to read
+            System.out.println("\nGoodbye.");
+            System.exit(0);
+        }
+        return in.nextLine();
+    }
+
+    // ---------- status and map ----------
+
+    private static void printStatus() {
+        System.out.println();
+        printMap();
+        System.out.println("U1 = free unit   u1 = busy unit   !101 = incident   XX = closed road");
+
+        System.out.println("\nUnits");
+        for (int id = 1; id <= Town.UNIT_COUNT; id++) {
+            Unit u = dispatcher.getUnit(id);
+            System.out.println("  U" + id + "  " + u.type + ", "
+                    + (u.busy ? "busy (sent from " : "free (at ") + Town.PLACE[u.location] + ")");
+        }
+
+        System.out.println("Incidents");
+        boolean any = false;
+        for (int id = Town.FIRST_INCIDENT_ID; id < nextId; id++) {
+            Incident inc = dispatcher.getIncident(id);
+            if (inc != null) { // null = completed or cancelled
+                any = true;
+                System.out.println("  " + Town.incidentText(inc)
+                        + (inc == dispatcher.peekNext() ? "  <- next" : ""));
+            }
+        }
+        if (!any) {
+            System.out.println("  none");
+        }
+    }
+
+    private static final int CELL_WIDTH = 30;
+    private static final int CELL_HEIGHT = 4;
+    private static final int LINE_OFFSET = 4; // vertical roads start under the 5th letter
+
+    // Draws on a grid of characters: roads first, then place names and markers on top.
+    private static void printMap() {
+        char[][] grid = new char[3 * CELL_HEIGHT + 2][3 * CELL_WIDTH];
+        for (char[] row : grid) {
+            for (int i = 0; i < row.length; i++) {
+                row[i] = ' ';
+            }
+        }
+        for (int[] r : Town.ROADS) {
+            drawRoad(grid, r[0], r[1]);
+        }
+        for (int p = 0; p < Town.PLACE.length; p++) {
+            int x = Town.COL[p] * CELL_WIDTH;
+            int y = Town.ROW[p] * CELL_HEIGHT;
+            write(grid, y, x, "[" + Town.PLACE[p] + "]");
+            String markers = Town.markers(dispatcher, p, nextId);
+            int room = CELL_WIDTH - LINE_OFFSET - 4;
+            if (markers.length() > room) {
+                markers = markers.substring(0, room - 2) + ".."; // full list is printed below the map
+            }
+            write(grid, y + 1, x + LINE_OFFSET + 2, markers);
+        }
+        for (char[] row : grid) {
+            System.out.println(new String(row).stripTrailing());
+        }
+    }
+
+    private static void drawRoad(char[][] grid, int a, int b) {
+        // Make a the upper (or left) end, so we always draw downward and to the right.
+        if (Town.ROW[a] > Town.ROW[b] || (Town.ROW[a] == Town.ROW[b] && Town.COL[a] > Town.COL[b])) {
+            int t = a;
+            a = b;
+            b = t;
+        }
+        int x1 = Town.COL[a] * CELL_WIDTH + LINE_OFFSET;
+        int y1 = Town.ROW[a] * CELL_HEIGHT;
+        int x2 = Town.COL[b] * CELL_WIDTH;
+        int y2 = Town.ROW[b] * CELL_HEIGHT;
+        int minutes = graph.getWeight(a, b);
+        String label = minutes == -1 ? "XX" : String.valueOf(minutes);
+
+        for (int y = y1 + 1; y < y2; y++) { // down (skipped when both are in the same row)
+            grid[y][x1] = '|';
+        }
+        if (Town.COL[a] == Town.COL[b]) {
+            write(grid, y2 - 2, x1 + 2, label);
+            return;
+        }
+        for (int x = x1; x < x2; x++) { // across
+            grid[y2][x] = '-';
+        }
+        if (y1 != y2) {
+            grid[y2][x1] = '+'; // the corner of the one road that bends
+        }
+        write(grid, y2, x2 - 6, " " + label + " ");
+    }
+
+    private static void write(char[][] grid, int y, int x, String text) {
+        for (int i = 0; i < text.length(); i++) {
+            grid[y][x + i] = text.charAt(i);
         }
     }
 }

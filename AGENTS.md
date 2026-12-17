@@ -1,5 +1,5 @@
 # Project context
-Java 17 console app: an emergency dispatch engine for a CpE 211 (DSA) final project.
+Java 17 console app with an optional Swing window: an emergency dispatch engine for a CpE 211 (DSA) final project.
 Components, all implemented FROM SCRATCH:
 - Weighted graph (adjacency list) + Dijkstra, with edge weight update and edge removal
 - Binary heap (generic, array-based), used for the incident queue and inside Dijkstra

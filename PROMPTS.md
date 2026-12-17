@@ -4,7 +4,7 @@
 
 **Agent:** OpenCode in VS Code, model DeepSeek V4.1 Flash (free tier)
 
-**Other AI use:** I also used Claude (chat) throughout. It helped draft prompts, double-check the agent's output, and prepare corrected wording for ARCHITECTURE.md. Claude wrote the first version of src/Graph.java, src/Dijkstra.java, src/Dispatcher.java, src/Incident.java, src/Unit.java, src/Main.java, and the drafts of BENCHMARK.md and README.md, each checked with a randomized test against a simple model before I used it. [CONFIRM: I wrote src/Heap.java, src/HeapItem.java and src/HashTable.java myself.] Where an entry says an error was "caught", it was found while reviewing the agent's output together with Claude, and I checked it against the code myself.
+**Other AI use:** I also used Claude (chat) throughout. It helped draft prompts, double-check the agent's output, and prepare corrected wording for ARCHITECTURE.md. Claude wrote the first version of src/Graph.java, src/Dijkstra.java, src/Dispatcher.java, src/Incident.java, src/Unit.java, src/Main.java, and the drafts of BENCHMARK.md and README.md, each checked with a randomized test against a simple model before I used it. I wrote src/Heap.java, src/HeapItem.java and src/HashTable.java myself. Where an entry says an error was "caught", it was found while reviewing the agent's output together with Claude, and I checked it against the code myself.
 
 **Understanding check:** I have gone through Graph, Dijkstra, Dispatcher, Heap, and HashTable line by line and can explain and trace them—including addEdge, removeEdge, Dijkstra.run, pathTo, dispatchNext, removeFromFree, siftUp/siftDown, and resize.
 
@@ -404,3 +404,21 @@ i have here the DSA_FINAL_PROJ. and i want you to finished everything and polish
 - **PROMPTS.md:** removed two duplicated passages (Entries 5 and 9) and added this entry.
 
 **Result:** HeapTest 37, HashTableTest 31, GraphTest 36, DijkstraTest 27, DispatcherTest 24: 155 PASS, 0 FAIL. To check that the new tests can fail, Claude put four different bugs into a copy of Dispatcher.java; DispatcherTest failed for all four.
+
+---
+
+## Entry 15: Interactive menu and window (Claude Code in VS Code, plan first, then build)
+
+**Prompt:**
+
+```
+can we make this interesting so like when i run this there is a interaction or something or like there is a view
+```
+
+**Plan result:** Claude offered a console menu, a Swing window, or both. I chose both and approved the plan.
+
+**Build result:** Claude wrote src/Town.java (shared town data), src/WindowApp.java (the window) and a new src/Main.java (the console menu), and moved the old scripted demo to src/Demo.java. Graph, Dijkstra, Heap, HashTable and Dispatcher were not changed.
+
+**Error found:** the first version of WindowApp crashed on opening with a NullPointerException, because the map panel was created before the dropdown it uses. Claude found this when testing the window and fixed it by changing the order of the fields.
+
+**Checks run by Claude:** all 155 tests still pass, the demo output is identical to before the move, the console menu was run with scripted input covering every option plus invalid input, and a script pressed the window's buttons and saved screenshots. These two views have no automated tests in tests/.
