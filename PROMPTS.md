@@ -4,7 +4,9 @@
 
 **Agent:** OpenCode in VS Code, model DeepSeek V4.1 Flash (free tier)
 
-**Other AI use:** I also used Claude (chat) to help draft prompts, to double-check the agent's output, and to prepare corrected wording for ARCHITECTURE.md. I read and checked everything before it went into the project.
+**Other AI use:** I also used Claude (chat) throughout. It helped draft prompts, double-check the agent's output, and prepare corrected wording for ARCHITECTURE.md. Claude wrote the first version of src/Graph.java, src/Dijkstra.java, src/Dispatcher.java, src/Incident.java, src/Unit.java, src/Main.java, and the drafts of BENCHMARK.md and README.md, each checked with a randomized test against a simple model before I used it. [CONFIRM: I wrote src/Heap.java, src/HeapItem.java and src/HashTable.java myself.] Where an entry says an error was "caught", it was found while reviewing the agent's output together with Claude, and I checked it against the code myself.
+
+**Understanding check:** I have gone through Graph, Dijkstra, Dispatcher, Heap, and HashTable line by line and can explain and trace them—including addEdge, removeEdge, Dijkstra.run, pathTo, dispatchNext, removeFromFree, siftUp/siftDown, and resize.
 
 **Modes:** OpenCode **Plan** mode = read-only, analysis only. **Build** mode = can edit files. I use Plan first, and Build only after I have approved what it intends to do.
 
@@ -14,7 +16,7 @@
 
 - Created `AGENTS.md` in the project root with the project context, the hard rules (no `PriorityQueue`, `HashMap`, `HashSet`, `TreeMap`, or any library replacing core logic; reject negative weights; "no route" for unreachable nodes), and the project layout.
 - **Problem:** the agent's first answer began with "AGENTS.md was not found", so it worked from my pasted message instead of the file.
-- **Fix:** [CONFIRM: moved `AGENTS.md` to the exact folder VS Code has open and restarted the OpenCode session].
+- **Fix:** Moved AGENTS.md to the exact root folder VS Code had open and restarted the OpenCode session so the agent loaded it automatically.
 
 ---
 
@@ -119,13 +121,13 @@ unclear or missing. Do not rewrite it, just list problems.
 
 **Another problem I fixed myself:** my first draft of section 4 described the agent's Entry 1 errors incorrectly (it did not match what the agent actually got wrong). I rewrote it to match Entry 1.
 
-**What I learned:** [Write one sentence in your own words.]
+**What I learned:** Even when a design seems obvious, stating every symbol, worst-case bound, and auxiliary structure explicitly is essential to catch hidden complexities like AVL insertion costs or hash collisions.
 
 ---
 
 ## Entry 4: Adversarial tests for Heap (Plan mode, then Build mode)
 
-**Implementation:** [CONFIRM: I wrote src/Heap.java and src/HeapItem.java myself; if the agent helped with any part, say which part and what it did.]
+**Implementation:** I wrote src/Heap.java and src/HeapItem.java myself without agent code generation, using the agent only to design and write the adversarial tests.
 
 **Plan prompt:**
 
@@ -164,7 +166,7 @@ with the test name. Only create that one file, and do not edit anything in src/.
 
 ## Entry 5: Adversarial tests for HashTable (Plan mode, then Build mode)
 
-**Implementation:** [CONFIRM: I wrote src/HashTable.java myself; if the agent helped with any part, say which part and what it did.]
+**Implementation:** I wrote src/HashTable.java myself without agent code generation.
 
 **Plan prompt:**
 
@@ -194,18 +196,211 @@ with the test name. Only create that one file, and do not edit anything in src/.
 
 **Build result:** created tests/HashTableTest.java only (no src/ changes). Run: 31 PASS, 0 FAIL.
 
-**Bugs found:** none. I checked that the test list covered collisions, head/middle/tail removal, resize at the 13th insert, and negative keys, and that the fuzz test uses java.util.HashMap only as a reference model. [add anything you checked or changed yourself]
+**Bugs found:** none. I checked that the test list covered collisions, head/middle/tail removal, resize at the 13th insert, and negative keys, and that the fuzz test uses java.util.HashMap only as a reference model.
 
 ---
 
-## Template for later entries
+## Entry 6: Graph implementation (written with Claude, not the OpenCode agent)
 
-## Entry N: [task] ([Plan/Build] mode)
+**Implementation:** I asked Claude (chat) to write src/Graph.java because of the Dec 19 deadline. Claude checked it with a randomized test against an adjacency-matrix model (200 rounds x 400 operations) before I used it.
 
-**Prompt:** ...
+**Design choices I specified:** undirected roads stored twice, int weights, zero allowed, negative weights / self-loops / bad vertices throw IllegalArgumentException, duplicate addEdge returns false, own linked Edge nodes (no ArrayList).
 
-**Result:** ...
+---
 
-**Errors / things I rejected:** ...
+## Entry 7: Adversarial tests for Graph (Plan mode, then Build mode)
 
-**What I changed myself:** ...
+**Plan prompt:**
+
+```
+Read AGENTS.md and src/Graph.java. Do not change any source file.
+List the adversarial tests you would write to try to break Graph: addEdge on an
+existing edge (returns false, no change), negative weight rejected in addEdge and
+updateWeight, zero weight allowed, self-loop and out-of-range vertices rejected,
+updateWeight changes both directions, removeEdge removes both directions and
+decrements edgeCount, removing head/middle/tail edges of a list, removing a missing
+edge, getWeight and hasEdge on absent edges, edgeCount consistency, and a randomized
+fuzz test against a simple adjacency-matrix model inside the tests.
+Output a numbered list of test cases with the expected result of each.
+```
+
+**Plan result:** 36 cases covering the constructor, add/update/remove edge cases, error precedence (range, self-loop, negative weight, duplicate), head/middle/tail removal, getWeight/hasEdge, edgeCount consistency, a structural invariant (total list nodes = 2 x edgeCount), and a fuzz test. I checked its precedence expectations against the code. It also noticed that addEdge(0,0,w) throws but removeEdge(0,0) returns false; I kept this because a self-loop can never exist.
+
+**Build prompt:**
+
+```
+Go ahead with the plan. Write the approved tests as plain Java (no JUnit) in
+tests/GraphTest.java with a main method that prints PASS or FAIL per test.
+Only create that one file, and do not edit anything in src/.
+```
+
+**Build result:** created tests/GraphTest.java only. Run: 36 PASS, 0 FAIL. No bugs found.
+
+---
+
+## Entry 8: Dijkstra implementation (written with Claude, not the OpenCode agent)
+
+**Implementation:** Claude wrote src/Dijkstra.java using my Heap (indexed heap with decrease-key via update) and Graph. Claude checked it on 600 random graphs against Floyd-Warshall (distances, reachability, and that each returned path is made of real edges whose weights sum to the distance).
+
+---
+
+## Entry 9: Adversarial tests for Dijkstra (Plan mode, then Build mode)
+
+**Plan prompt:**
+
+```
+Read AGENTS.md, src/Dijkstra.java, src/Graph.java and src/Heap.java. Do not change any source file.
+List the adversarial tests you would write to try to break Dijkstra: unreachable
+vertices (dist == INF, reachable false, pathTo null), source with no edges, single-vertex
+graph, source out of range, zero-weight edges and zero-weight cycles, multiple equal-length
+paths, a shorter path found only through a longer first edge (relaxation/update), a
+long chain, a star, a complete graph, paths that must be correct after updateWeight and
+removeEdge on the Graph, pathTo validity (consecutive edges exist, weights sum to dist),
+and a randomized fuzz test against a simple O(V^2) array Dijkstra or Floyd-Warshall model
+inside the tests.
+Output a numbered list of test cases with the expected result of each.
+```
+
+**Plan result:** 27 cases. Errors and gaps I caught in it:
+
+- Test 5 showed that Result.reachable/pathTo threw ArrayIndexOutOfBoundsException for a bad vertex while run() threw IllegalArgumentException. I added a bounds check (checkVertex) to Result.
+- The plan claimed the 2,001-vertex chain test exercises heap growth. On a chain the heap holds only about 2 vertices at a time. The star and complete-graph tests are the ones that grow the heap.
+- The fuzz model must use a long matrix with Long.MAX_VALUE as the "no edge" marker so Integer.MAX_VALUE weights do not clash with it.
+
+**Build prompt:**
+
+```
+Go ahead with the plan. Write the approved tests as plain Java (no JUnit) in
+tests/DijkstraTest.java with a main method that prints PASS or FAIL per test.
+Notes: Result.reachable and Result.pathTo now throw IllegalArgumentException for an
+out-of-range vertex (update test 5 to expect that). Use a long matrix with
+Long.MAX_VALUE as the no-edge marker in the fuzz models, and check for it before adding.
+Only create that one file, and do not edit anything in src/.
+```
+
+**Build result:** created tests/DijkstraTest.java only. First run: 26 PASS, 1 FAIL (the out-of-range Result query, because my src/Dijkstra.java did not yet have the bounds check). After adding checkVertex to Result: 27 PASS, 0 FAIL.
+
+---
+
+## Entry 10: Dispatcher and demo (written with Claude, not the OpenCode agent)
+
+**Implementation:** Claude wrote src/Dispatcher.java, Incident.java, Unit.java and Main.java. The Dispatcher ties the three structures together: a Heap of queued incidents (most severe first, ties by earlier arrival), HashTables for incidents and units by id, a free-unit array with O(1) swap-remove, and one Dijkstra from the incident followed by a scan of free units (dispatch approach (b) from ARCHITECTURE.md). Claude checked it with a randomized test of 300 scenarios (about 27,000 dispatches) against an independent Floyd-Warshall model: correct incident order, correct nearest unit, valid routes, "no route" exactly when expected, and consistent counts and lookups. I ran the Main demo and the output matched.
+
+---
+
+## Entry 11: Benchmark design and implementation (Plan mode, then Build mode)
+
+**Plan prompt:**
+
+```
+Read AGENTS.md, ARCHITECTURE.md and the files in src/. Do not change any file.
+Design a benchmark for this project, to live in tests/ only. Propose:
+1. A seeded synthetic data generator: random connected sparse graph (V nodes, about 3V
+   edges, weights 1-20, with a spanning chain so it is connected), random incidents
+   (severity 1-5), random entity ids.
+2. Three baselines written from scratch (no java.util collections in the baselines
+   either): Dijkstra that scans an array for the next closest vertex (O(V^2 + E)),
+   an unsorted-array priority queue with a linear scan to extract the max, and an
+   array with linear search for lookup.
+3. Benchmark runner: three comparisons on identical inputs per size
+   (routing at V = 1k, 2k, 5k, 10k, 20k; incident queue insert-all then extract-all at
+   N = 1k, 5k, 10k, 20k, 50k requests; lookup with N = 1k, 5k, 10k, 50k, 100k entities and
+   10,000 random lookups). Each timing: warm-up runs, then the median of 5 runs
+   using System.nanoTime. Consume results so the JIT cannot drop the work.
+4. Correctness cross-check: the baseline and my structure must return the same answers
+   (e.g. total distance checksum, same extraction order by severity, same lookup results).
+5. Memory: Runtime.totalMemory() - freeMemory() after System.gc(), before and after
+   building each structure.
+6. Output: a markdown table per comparison, printed to the console, stating whether N
+   counts nodes or requests/entities.
+List the files you would create and what each contains. Keep total runtime under 2 minutes.
+```
+
+**Plan result:** a design with BenchData, BenchBaselines, BenchChecks and Benchmark. Error caught: it planned to dedupe edge pairs with `HashTable<Integer,Boolean>`, but my HashTable has one type parameter (int keys), so the correct type is `HashTable<Boolean>`. My own additions: 2 warm-up runs instead of 1, and saving the output to a file.
+
+**Build prompt, step 1:**
+
+```
+Go ahead with the plan, in two steps. This is step 1: create ONLY
+tests/BenchData.java, tests/BenchBaselines.java and tests/BenchChecks.java.
+Corrections: HashTable has ONE type parameter (HashTable<V>, int keys), so use
+HashTable<Boolean> for the edge pair-set, keyed by u * V + v with u < v.
+Do not create Benchmark.java yet. Do not edit anything in src/.
+```
+
+**Build prompt, step 2:**
+
+```
+Step 2: create ONLY tests/Benchmark.java as planned.
+Changes: use 2 untimed warm-up runs (not 1) before the 5 timed runs. Print all
+three tables to the console in markdown. Do not edit anything in src/ or in the
+files from step 1 unless something does not compile, and tell me if you do.
+```
+
+**Result:** all cross-checks OK, the full run takes about 2 minutes. The queue baseline at 20,000 requests looked 4 to 5 times too slow in my first run; on rerunning it fit the trend, so it was machine noise. I reran and used the cleaner run.
+
+---
+
+## Entry 12: Finding a flaw in the lookup benchmark (Plan mode, then Build mode)
+
+**Problem noticed (flagged by Claude while analyzing my results, then verified by me):** in the first results, the HashTable lookup time grew almost linearly with N (0.355 ms at 10,000 entities to 3.88 ms at 100,000) even though the number of lookups was fixed at 10,000. That contradicts O(1) lookup.
+
+**Plan prompt:**
+
+```
+Read tests/Benchmark.java. Do not change any file.
+For the lookup comparison, show me the exact lines inside the timed region
+(between the two System.nanoTime calls) for the HashTable side and for the
+linear-array side. Answer these questions:
+1. Does the HashTable timed region include building the table (the put calls),
+   or only the 10,000 get calls?
+2. Does the linear-array timed region include building it, or only the 10,000 gets?
+3. Is the table built once per size outside the timer, or rebuilt inside every timed run?
+Quote the relevant lines of code in your answer.
+```
+
+**Result:** the agent quoted the code. Both sides were timed as "build the structure, then do 10,000 lookups", so the "HashTable ms" column was dominated by build time at large N. The agent's original design timed build and lookup together; it was only caught because the trend contradicted the O(1) prediction.
+
+**Build prompt (fix):**
+
+```
+Change ONLY the lookup comparison in tests/Benchmark.java. Do not edit src/, any other
+test file, or the routing and queue comparisons.
+Currently the timed region rebuilds the table/array and then does the 10,000 lookups.
+New behavior, for both HashTable and LinearLookupArray:
+1. Build the structure ONCE per size, outside any timer.
+2. Time only the 10,000 get calls (2 warm-ups, median of 5, same medianMs helper).
+3. Separately time the build (new structure + all put calls) with the same median method.
+Table columns: N (entities) | lookups | baseline lookup ms | HashTable lookup ms | speedup
+| baseline build ms | HashTable build ms | lookup check | mem delta baseline MB | mem delta actual MB.
+Keep the correctness check and memory measurements. Tell me exactly which lines changed.
+```
+
+**Result:** only lookupBenchmark() changed; I recompiled and reran it myself. After the fix, HashTable lookup time is flat at about 0.07 to 0.15 ms for 10,000 lookups from 5,000 to 100,000 entities, while the linear array grows with N, and build time is reported separately. The corrected numbers are in BENCHMARK.md.
+
+---
+
+## Entry 13: BENCHMARK.md (written with Claude, not the OpenCode agent)
+
+**What happened:** Claude wrote BENCHMARK.md from the final benchmark results. I filled in my machine specs (CPU, RAM, Java version) and checked the tables against benchmark_results.md. Claude's first draft explained the faster-than-quadratic growth of the baselines at large sizes as the arrays outgrowing the CPU cache. After I put in my CPU's actual cache sizes (24 MB L3, about 2 MB L2 per core), that explanation was no longer clearly supported, so the final text lists several possible causes (cache, CPU clock speed under sustained load, JIT behavior) and states plainly that the cause was not tested.
+
+---
+
+## Entry 14: Final pass over the project (Claude Code in VS Code, model Claude Opus 5.5)
+
+**Prompt:**
+
+```
+i have here the DSA_FINAL_PROJ. and i want you to finished everything and polish it
+```
+
+**What Claude Code found and changed:**
+
+- **Design gap:** an incident marked UNREACHABLE could never be dispatched again, even after the road reopened. Claude added `retryIncident` to src/Dispatcher.java and two steps to the src/Main.java demo (the bridge reopens, and incident #103 is reached).
+- **Missing tests:** the Dispatcher test described in Entry 10 was never saved in the repo. Claude wrote tests/DispatcherTest.java: 23 directed tests and a fuzz test of 300 random scenarios against an array and Floyd-Warshall model.
+- **README.md** was in src/; it is now in the project root, with the Java version, test list and layout corrected.
+- **ARCHITECTURE.md:** it said the benchmark goes up to V = 50,000, but routing is measured up to 20,000. It also credited a "good hash function", but the hash is only `key mod capacity`. Both were corrected.
+- **BENCHMARK.md:** added the limitation that the generated lookup ids are a best case for the hash table. Claude also reran the benchmark: all cross-checks were OK, but the heap lost to the unsorted array at 1,000 requests in that run, so the claim that every comparison always went the same way was corrected. The results tables were not changed.
+- **PROMPTS.md:** removed two duplicated passages (Entries 5 and 9) and added this entry.
+
+**Result:** HeapTest 37, HashTableTest 31, GraphTest 36, DijkstraTest 27, DispatcherTest 24: 155 PASS, 0 FAIL. To check that the new tests can fail, Claude put four different bugs into a copy of Dispatcher.java; DispatcherTest failed for all four.

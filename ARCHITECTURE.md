@@ -4,7 +4,7 @@
 
 - Emergency dispatch: incidents (severity 1-5) arrive, nearest free unit is sent.
 - Road network: undirected, non-negative weights, sparse (E ≈ 2-4 × V).
-- Workload: benchmark up to V = 50,000 nodes, E = 100,000–200,000 edges, 10,000+ incidents, and U response units.
+- Design target: up to V = 50,000 nodes, E = 100,000–200,000 edges, 10,000+ incidents, and U response units. The routing benchmark in BENCHMARK.md stops at V = 20,000, so the V = 50,000 figures in this file are estimates, not measurements.
 
 **Symbols (used everywhere below):**
 
@@ -30,6 +30,7 @@ The road network uses an adjacency list. Active incidents live in a binary max-h
 | Extract highest severity | O(log k) heap + expected O(1) hash delete; worst O(T) | O(1) |
 | Lookup by ID | O(1) expected; O(T) worst | O(1) |
 | Change incident severity | O(log k) expected (O(1) lookup + sift) | O(1) |
+| Retry an unreachable incident | O(log k) expected (O(1) lookup + heap insert) | O(1) amortized |
 | Update unit status | O(1) expected | O(1) |
 | Edge weight update / removal | O(deg(u)); undirected O(deg(u) + deg(v)) | O(1) |
 | Shortest path (indexed heap, decrease-key) | O((V + E) log V) | O(V) |
@@ -82,9 +83,10 @@ The road network uses an adjacency list. Active incidents are appended to an uns
   - For k = 10,000 incidents, O(log k) extraction (about 14 levels) beats Design B's O(k) linear scan (up to 10,000 checks).
 
 - Trade-offs I accept:
-  - Hash worst case O(T): acceptable because a good hash function and a bounded load factor keep expected lookups at O(1).
+  - Hash worst case O(T): acceptable because the bounded load factor keeps lookups at O(1) when ids spread evenly over the buckets. The hash is only `key mod capacity`, and the capacity is a power of two, so it uses just the low bits of the id. Sequential ids spread perfectly, but ids that are all multiples of a large power of two would share a bucket and degrade toward O(T).
   - Keeping the hash and heap in sync: worth the extra swap logic. Finding an incident's heap position is O(1), changing its severity is O(log k), and it avoids lazy-deletion bloat.
 
 - Dijkstra and dispatch:
   - Dijkstra: indexed binary min-heap, so decrease-key runs in O(log V) in place without stale entries. The O((V + E) log V) bound depends on this decrease-key.
   - Dispatch: run one Dijkstra from the incident node (valid since roads are undirected), then scan the free-unit array in O(U) and send the closest unit.
+  - No route: if no free unit can reach the incident, it is marked UNREACHABLE and leaves the queue so it does not block less severe incidents. It stays in the hash table and can be put back in the queue with `retryIncident`.
