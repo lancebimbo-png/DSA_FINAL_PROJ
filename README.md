@@ -10,7 +10,11 @@ A small emergency dispatch engine in Java. Incidents are queued by severity, and
 | Incident queue | Indexed binary heap (supports update and remove) | `src/Heap.java`, `src/HeapItem.java` |
 | Tracking incidents and units by id | Hash table with separate chaining and resizing | `src/HashTable.java` |
 
-`src/Dispatcher.java` ties them together. There are two ways to use it on a 10-place example town: an interactive console menu (`src/Main.java`) and a window with a drawn map (`src/WindowApp.java`). Both only call `Dispatcher`; they contain no dispatch logic.
+`src/Dispatcher.java` ties them together. There are two ways to use it on a map of all 26 barangays of Digos City, Davao del Sur: an interactive console menu (`src/Main.java`) and a live window (`src/WindowApp.java`). Both only call `Dispatcher`; they contain no dispatch logic.
+
+The 57 roads join barangays that border each other. They follow a description of the borders, from the Mt. Apo highlands in the north to the Davao Gulf coast in the east, which was not checked against an official map. The positions are drawn by hand and the travel minutes are made up. All of this data is in `src/Town.java`, and `tests/TownTest.java` checks that it is valid.
+
+Five units start on duty: Ambulance 1 at Zone 1 (Poblacion), Fire truck 2 at Tres de Mayo, Ambulance 3 at Dulangan, Police car 4 at Aplaya and Fire truck 5 at Soong. The nearest free unit is sent, whatever its type.
 
 ## Requirements
 
@@ -33,13 +37,20 @@ java -cp out WindowApp
 java -cp out Demo
 ```
 
-To try it: report an incident at Farview, close the Hillcrest - Farview road, and dispatch. The result is "no route". Then reopen the road, retry the incident, and dispatch again.
+In the window a game clock runs from 08:00, and 1 game minute takes 1 real second (Pause stops it):
+
+- Sent units drive along their green route as numbered dots, and the Units panel shows each one's ETA.
+- When a unit arrives it is ON SCENE (orange). Press Complete to free it there.
+- Every action and arrival is written, with the time, in the Activity log.
+- Each incident has a type: Fire, Medical, Crime or Accident.
+
+To try it, act out a landslide: report an incident at Kapatagan, then close both of its roads (Dulangan - Kapatagan and Goma - Kapatagan) and dispatch. The result is "no route". Then reopen the road, select the incident, press Retry, and dispatch again.
 
 The scripted demo dispatches incidents, changes a severity, closes a bridge (an incident becomes "no route"), floods a road (a different unit becomes the fastest), and reopens the bridge (the cut-off incident is retried and reached).
 
 ## Run the tests
 
-The tests are plain Java with a `main` method that prints PASS or FAIL per test (no JUnit). There are 155 tests in total, and each program exits with code 1 if any test fails.
+The tests are plain Java with a `main` method that prints PASS or FAIL per test (no JUnit). There are 170 tests in total, and each program exits with code 1 if any test fails.
 
 ```
 javac -d out src/*.java tests/*.java
@@ -48,6 +59,8 @@ java -cp out HashTableTest
 java -cp out GraphTest
 java -cp out DijkstraTest
 java -cp out DispatcherTest
+java -cp out TripTest
+java -cp out TownTest
 ```
 
 ## Run the benchmark
@@ -65,8 +78,8 @@ Results and analysis are in `BENCHMARK.md`.
 
 ```
 src/        the engine (Graph, Dijkstra, Heap, HeapItem, HashTable, Dispatcher, Incident, Unit),
-            the example town (Town), and the front ends (Main, WindowApp, Demo)
-tests/      adversarial tests and the benchmark (HeapTest, HashTableTest, GraphTest, DijkstraTest, DispatcherTest, Bench*, Benchmark)
+            the Digos City map (Town), and the front ends (Main, WindowApp with Trip, Demo)
+tests/      adversarial tests and the benchmark (HeapTest, HashTableTest, GraphTest, DijkstraTest, DispatcherTest, TripTest, TownTest, Bench*, Benchmark)
 ARCHITECTURE.md   two competing designs, critique, and the chosen design with Big-O analysis
 BENCHMARK.md      benchmark method, results, and analysis
 benchmark_results.md   saved console output of one benchmark run

@@ -422,3 +422,55 @@ can we make this interesting so like when i run this there is a interaction or s
 **Error found:** the first version of WindowApp crashed on opening with a NullPointerException, because the map panel was created before the dropdown it uses. Claude found this when testing the window and fixed it by changing the order of the fields.
 
 **Checks run by Claude:** all 155 tests still pass, the demo output is identical to before the move, the console menu was run with scripted input covering every option plus invalid input, and a script pressed the window's buttons and saved screenshots. These two views have no automated tests in tests/.
+
+---
+
+## Entry 16: Digos City version with a live clock (Claude Code in VS Code, plan first, then build)
+
+**Prompt:**
+
+```
+polish all yk, i live in the philippines in digos and i really want it to be person friendly its like its hands-on on whereabout of the what is happenening
+```
+
+**Plan result:** Claude asked three questions. I chose Digos barangays as the places, units that move on the map with an activity log, and incident types (Fire, Medical, Crime, Accident). Then I approved the plan.
+
+**Build result:**
+- The ten places in src/Town.java are now Digos barangays. The roads and minutes are the same as before, so every route and test result is unchanged. The map is a diagram, not true geography.
+- New src/Trip.java works out where a moving unit is and its ETA, with tests in tests/TripTest.java (9 PASS).
+- src/WindowApp.java now has a game clock, moving units, a units panel, a time-stamped activity log and incident types.
+- Graph, Dijkstra, Heap, HashTable, Dispatcher, Incident and Unit were not changed.
+
+**Design choices:** Complete is refused until the unit has arrived. A unit whose incident is cancelled goes back to its starting place, because that is what Dispatcher.cancelIncident does.
+
+**Errors found:** the first version of Complete crashed. It asked for the incident's name after completeIncident had already removed it. Claude found this with a script that pressed the window's buttons, and fixed it by reading the name first. The same script showed long log lines being cut off, so line wrapping was turned on.
+
+**Checks run by Claude:**
+- All 164 tests pass.
+- The demo output is the same as before except for the place names.
+- A script ran a full scenario in the window, with screenshots.
+- The real window was run with its clock.
+- The console map was checked with the new names.
+
+---
+
+## Entry 17: All 26 barangays of Digos City (Claude Code in VS Code, plan first, then build)
+
+**Prompt:** I pasted the list of the 26 barangays of Digos City.
+
+**Plan result:** Claude asked whether to put all 26 on the map, and whether I knew which barangays border each other. I chose all 26 and pasted a description of the borders, grouped by area: highlands, the western and central inland belt, the Poblacion, and the coast. I did not check that description against an official map. Then I approved the plan.
+
+**Build result:**
+- src/Town.java has all 26 barangays and 57 roads, one for each pair of neighbors in the description. Claude placed the barangays by hand, west to east and north to south, and a script moved them a little to reduce crossing roads. Two crossings are left, because of how the borders connect. Each road's minutes come from its length on the map and are made up.
+- There are now 5 units: 2 ambulances, 2 fire trucks and a police car.
+- The window draws places as circles with names.
+- The console shows a "Where things are" list instead of the old text map, and you choose a road in two steps: first the barangay, then one of its roads.
+- The demo now has a landslide that closes both roads into Kapatagan.
+- New tests/TownTest.java checks the map data: 26 places, valid roads, no duplicates, everything connected, and units placed (6 PASS).
+- Graph, Dijkstra, Heap, HashTable, Dispatcher, Incident and Unit were not changed.
+
+**Checks run by Claude:**
+- All 170 tests pass.
+- Every demo heading was checked against the output.
+- A script ran a scenario in the window: a landslide, no route, reopening and retrying, and units arriving.
+- The console was run with scripted input, including invalid input.

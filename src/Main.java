@@ -1,6 +1,6 @@
 import java.util.Scanner;
 
-// Main.java: interactive console menu with a text map of the town.
+// Main.java: interactive console menu for the Digos City map.
 // It only reads input and prints; every action is a call to Dispatcher.
 public class Main {
 
@@ -11,7 +11,7 @@ public class Main {
 
     public static void main(String[] args) {
         Town.addUnits(dispatcher);
-        System.out.println("=== EMERGENCY DISPATCH ===");
+        System.out.println("=== DIGOS CITY EMERGENCY DISPATCH ===");
         while (true) {
             printStatus();
             printMenu();
@@ -84,26 +84,45 @@ public class Main {
     }
 
     private static void reportIncident() {
-        for (int i = 0; i < Town.PLACE.length; i++) {
-            System.out.println((i + 1) + ") " + Town.PLACE[i]);
-        }
-        int place = readInt("Where? ", 1, Town.PLACE.length) - 1;
+        printPlaces();
+        int place = readInt("Which barangay? ", 1, Town.PLACE.length) - 1;
         int severity = readInt("Severity (1 minor - 5 critical): ", 1, 5);
         dispatcher.reportIncident(nextId, severity, place);
         System.out.println("Reported incident #" + nextId + " at " + Town.PLACE[place]);
         nextId++;
     }
 
+    // Two steps: pick a barangay, then one of the roads that leave it.
     private static void changeRoad() {
+        printPlaces();
+        int from = readInt("Road from which barangay? ", 1, Town.PLACE.length) - 1;
+        int[] roadIndex = new int[Town.ROADS.length]; // menu number -> index in Town.ROADS
+        int count = 0;
         for (int i = 0; i < Town.ROADS.length; i++) {
             int[] r = Town.ROADS[i];
-            int minutes = graph.getWeight(r[0], r[1]); // -1 means the road is closed
-            System.out.println((i + 1) + ") " + Town.PLACE[r[0]] + " - " + Town.PLACE[r[1]]
-                    + (minutes == -1 ? "  CLOSED" : "  " + minutes + " min"));
+            if (r[0] == from || r[1] == from) {
+                int to = r[0] == from ? r[1] : r[0];
+                int minutes = graph.getWeight(from, to); // -1 means the road is closed
+                roadIndex[count] = i;
+                count++;
+                System.out.println(count + ") to " + Town.PLACE[to]
+                        + (minutes == -1 ? "  CLOSED" : "  " + minutes + " min"));
+            }
         }
-        int[] road = Town.ROADS[readInt("Which road? ", 1, Town.ROADS.length) - 1];
+        int[] road = Town.ROADS[roadIndex[readInt("Which road? ", 1, count) - 1]];
         int minutes = readInt("Minutes (0-999), or -1 to close it: ", -1, 999);
         System.out.println(Town.setRoad(dispatcher, graph, road[0], road[1], minutes));
+    }
+
+    // All 26 barangays in two columns, numbered from 1.
+    private static void printPlaces() {
+        int half = (Town.PLACE.length + 1) / 2;
+        for (int i = 0; i < half; i++) {
+            String left = String.format("%2d) %-22s", i + 1, Town.PLACE[i]);
+            String right = i + half < Town.PLACE.length
+                    ? String.format("%2d) %s", i + half + 1, Town.PLACE[i + half]) : "";
+            System.out.println(left + right);
+        }
     }
 
     // ---------- input ----------
@@ -145,17 +164,14 @@ public class Main {
         return in.nextLine();
     }
 
-    // ---------- status and map ----------
+    // ---------- status ----------
 
     private static void printStatus() {
         System.out.println();
-        printMap();
-        System.out.println("U1 = free unit   u1 = busy unit   !101 = incident   XX = closed road");
-
-        System.out.println("\nUnits");
+        System.out.println("Units");
         for (int id = 1; id <= Town.UNIT_COUNT; id++) {
             Unit u = dispatcher.getUnit(id);
-            System.out.println("  U" + id + "  " + u.type + ", "
+            System.out.println("  " + u.type + " " + id + ": "
                     + (u.busy ? "busy (sent from " : "free (at ") + Town.PLACE[u.location] + ")");
         }
 
@@ -172,72 +188,14 @@ public class Main {
         if (!any) {
             System.out.println("  none");
         }
-    }
 
-    private static final int CELL_WIDTH = 30;
-    private static final int CELL_HEIGHT = 4;
-    private static final int LINE_OFFSET = 4; // vertical roads start under the 5th letter
-
-    // Draws on a grid of characters: roads first, then place names and markers on top.
-    private static void printMap() {
-        char[][] grid = new char[3 * CELL_HEIGHT + 2][3 * CELL_WIDTH];
-        for (char[] row : grid) {
-            for (int i = 0; i < row.length; i++) {
-                row[i] = ' ';
-            }
-        }
-        for (int[] r : Town.ROADS) {
-            drawRoad(grid, r[0], r[1]);
-        }
+        // Only the barangays that have something in them.
+        System.out.println("Where things are   (U1 = free unit, u1 = busy unit, !101 = incident)");
         for (int p = 0; p < Town.PLACE.length; p++) {
-            int x = Town.COL[p] * CELL_WIDTH;
-            int y = Town.ROW[p] * CELL_HEIGHT;
-            write(grid, y, x, "[" + Town.PLACE[p] + "]");
             String markers = Town.markers(dispatcher, p, nextId);
-            int room = CELL_WIDTH - LINE_OFFSET - 4;
-            if (markers.length() > room) {
-                markers = markers.substring(0, room - 2) + ".."; // full list is printed below the map
+            if (!markers.isEmpty()) {
+                System.out.println("  " + Town.PLACE[p] + ": " + markers);
             }
-            write(grid, y + 1, x + LINE_OFFSET + 2, markers);
-        }
-        for (char[] row : grid) {
-            System.out.println(new String(row).stripTrailing());
-        }
-    }
-
-    private static void drawRoad(char[][] grid, int a, int b) {
-        // Make a the upper (or left) end, so we always draw downward and to the right.
-        if (Town.ROW[a] > Town.ROW[b] || (Town.ROW[a] == Town.ROW[b] && Town.COL[a] > Town.COL[b])) {
-            int t = a;
-            a = b;
-            b = t;
-        }
-        int x1 = Town.COL[a] * CELL_WIDTH + LINE_OFFSET;
-        int y1 = Town.ROW[a] * CELL_HEIGHT;
-        int x2 = Town.COL[b] * CELL_WIDTH;
-        int y2 = Town.ROW[b] * CELL_HEIGHT;
-        int minutes = graph.getWeight(a, b);
-        String label = minutes == -1 ? "XX" : String.valueOf(minutes);
-
-        for (int y = y1 + 1; y < y2; y++) { // down (skipped when both are in the same row)
-            grid[y][x1] = '|';
-        }
-        if (Town.COL[a] == Town.COL[b]) {
-            write(grid, y2 - 2, x1 + 2, label);
-            return;
-        }
-        for (int x = x1; x < x2; x++) { // across
-            grid[y2][x] = '-';
-        }
-        if (y1 != y2) {
-            grid[y2][x1] = '+'; // the corner of the one road that bends
-        }
-        write(grid, y2, x2 - 6, " " + label + " ");
-    }
-
-    private static void write(char[][] grid, int y, int x, String text) {
-        for (int i = 0; i < text.length(); i++) {
-            grid[y][x + i] = text.charAt(i);
         }
     }
 }

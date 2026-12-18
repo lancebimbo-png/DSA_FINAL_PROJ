@@ -1,19 +1,27 @@
-// Demo.java: scripted demo of the dispatch engine on the example town.
+// Demo.java: scripted demo of the dispatch engine on the Digos City map.
 public class Demo {
 
     public static void main(String[] args) {
-        Dispatcher d = new Dispatcher(Town.buildGraph());
+        Graph digos = Town.buildGraph();
+        Dispatcher d = new Dispatcher(digos);
+        int kapatagan = Town.place("Kapatagan");
+        int dulangan = Town.place("Dulangan");
+        int goma = Town.place("Goma");
+        int matti = Town.place("Matti");
+        int igpit = Town.place("Igpit");
 
         heading("Units on duty");
         Town.addUnits(d);
-        System.out.println("3 units free: Ambulance #1 at " + Town.PLACE[2] + ", Fire truck #2 at "
-                + Town.PLACE[5] + ", Ambulance #3 at " + Town.PLACE[4]);
+        for (int id = 1; id <= Town.UNIT_COUNT; id++) {
+            Unit u = d.getUnit(id);
+            System.out.println(u.type + " #" + id + " at " + Town.PLACE[u.location]);
+        }
 
         heading("Incidents reported");
-        report(d, 101, 2, 1);
-        report(d, 102, 5, 6);
-        report(d, 103, 4, 9);
-        report(d, 104, 3, 8);
+        report(d, 101, 2, Town.place("Cogon"));
+        report(d, 102, 5, matti);
+        report(d, 103, 4, kapatagan);
+        report(d, 104, 3, igpit);
         System.out.println("Queued: " + d.queuedCount() + ", next up: #" + d.peekNext().id);
 
         heading("Dispatch 1 (most severe first)");
@@ -22,37 +30,42 @@ public class Demo {
         heading("Incident #101 gets worse: severity 2 -> 4");
         d.changeSeverity(101, 4);
         System.out.println("Next up is now #" + d.peekNext().id
-                + " (severity 4, arrived before #103, so it wins the tie)");
+                + " (severity 4, reported before #103, so it wins the tie)");
 
         heading("Dispatch 2");
         show(d.dispatchNext());
 
-        heading("Bridge to Farview closes (" + Town.PLACE[7] + " - " + Town.PLACE[9] + ")");
-        d.closeRoad(7, 9);
+        heading("Landslide: both roads into Kapatagan close (from Dulangan and from Goma)");
+        int minutesToDulangan = digos.getWeight(kapatagan, dulangan); // saved for reopening
+        int minutesToGoma = digos.getWeight(kapatagan, goma);
+        d.closeRoad(kapatagan, dulangan);
+        d.closeRoad(kapatagan, goma);
 
-        heading("Dispatch 3: Farview is cut off");
+        heading("Dispatch 3: Kapatagan is cut off");
         show(d.dispatchNext());
 
-        heading("Incident #102 is finished; its unit is free again at " + Town.PLACE[6]);
+        heading("Incident #102 is finished; its unit is free again at " + Town.PLACE[matti]);
         Unit freed = d.completeIncident(102);
         System.out.println(freed.type + " #" + freed.id + " is free at " + Town.PLACE[freed.location]
                 + ". Free units: " + d.freeUnitCount());
 
-        heading("Flooding: " + Town.PLACE[6] + " - " + Town.PLACE[8] + " now takes 15 min (was 7)");
-        d.updateRoad(6, 8, 15);
+        int oldMinutes = digos.getWeight(matti, igpit);
+        heading("Flooding: Matti - Igpit now takes 20 min (was " + oldMinutes + ")");
+        d.updateRoad(matti, igpit, 20);
 
-        heading("Dispatch 4 (the nearby fire truck is no longer the fastest)");
+        heading("Dispatch 4 (the flooded road is avoided)");
         show(d.dispatchNext());
 
         heading("Dispatch 5 (nothing left to send?)");
         show(d.dispatchNext());
 
-        heading("Bridge to Farview reopens; incident #103 is put back in the queue");
-        d.openRoad(7, 9, 8);
+        heading("Roads to Kapatagan reopen; incident #103 is put back in the queue");
+        d.openRoad(kapatagan, dulangan, minutesToDulangan);
+        d.openRoad(kapatagan, goma, minutesToGoma);
         d.retryIncident(103);
         System.out.println("Queued: " + d.queuedCount() + ", next up: #" + d.peekNext().id);
 
-        heading("Dispatch 6: Farview can be reached again");
+        heading("Dispatch 6: Kapatagan can be reached again");
         show(d.dispatchNext());
 
         heading("Lookup by id (hash table)");
